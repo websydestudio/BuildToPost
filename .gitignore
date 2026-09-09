@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# BuildToPost runtime files (state + config with secrets)
+.buildtopost/
+~/.buildtopost/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# Secrets (belt-and-suspenders)
+.env
+.env.*
+*.pem
+*.key
