@@ -17,7 +17,7 @@ import typer
 from rich.console import Console
 from rich.rule import Rule
 
-from .config import load_config, _write_config
+from .config import PROVIDER_PRESETS, load_config, _write_config
 from .linkedin import auth_flow, check_token_status, post_to_linkedin
 from .llm import generate_draft, summarize_stack
 from .review import review_draft_loop, stack_confirmation_prompt
@@ -40,7 +40,7 @@ def _error(msg: str) -> None:
 
 
 def _success(msg: str) -> None:
-    console.print(f"\n[bold green]checkmark[/bold green] {msg}\n")
+    console.print(f"\n[bold green]✓[/bold green] {msg}\n")
 
 
 # ---------------------------------------------------------------------------
@@ -143,6 +143,7 @@ def main(
                 config=config,
                 feedback=None,
                 previous_drafts=None,
+                detected_stack=state.detected_stack,
             )
         except Exception as e:
             _error(str(e))
@@ -163,6 +164,7 @@ def main(
             config=config,
             feedback=feedback,
             previous_drafts=draft_history,
+            detected_stack=state.detected_stack,
         )
         state.draft_history = draft_history + [state.draft_text]
         state.draft_text = revised
@@ -232,33 +234,55 @@ def auth_command() -> None:
 
 @app.command("config")
 def config_command() -> None:
-    """Configure LLM endpoint, API key, and model names."""
+    """Configure LLM provider, API key, and model names."""
     config = load_config()
 
     console.print()
     console.print(Rule("[bold cyan]BuildToPost Configuration[/bold cyan]"))
-    console.print(
-        "  [dim]Press Enter to keep the current value shown in brackets.[/dim]\n"
-    )
+    console.print("  [dim]Choose an OpenAI-compatible LLM provider:[/dim]\n")
 
-    api_url = typer.prompt(
-        "  LLM API base URL\n  (OpenRouter = https://openrouter.ai/api/v1  |  Local = http://localhost:20128/v1)",
-        default=config.omniroute_base_url,
-    )
-    api_key = typer.prompt(
-        "  API key (sk-or-... for OpenRouter, leave blank for local OmniRoute)",
-        default=config.api_key or "",
-    )
+    for key, preset in PROVIDER_PRESETS.items():
+        hint = f"  ({preset['key_url']})" if preset["key_url"] else ""
+        console.print(f"    [bold]{key}[/bold]. {preset['name']}[dim]{hint}[/dim]")
+    console.print()
+
+    choice = typer.prompt("  Provider choice", default="1").strip()
+    preset = PROVIDER_PRESETS.get(choice)
+
+    if preset and preset["base_url"]:
+        default_url = preset["base_url"]
+        default_draft = preset["draft_model"]
+        default_confirm = preset["confirm_model"]
+        needs_key = preset["needs_key"]
+        console.print(f"\n  [dim]Selected: [bold]{preset['name']}[/bold][/dim]")
+    else:
+        default_url = config.api_base_url
+        default_draft = config.draft_model
+        default_confirm = config.confirm_model
+        needs_key = True
+
+    console.print("  [dim]Press Enter to accept the default shown in brackets.[/dim]\n")
+
+    api_url = typer.prompt("  API base URL", default=default_url)
+    if needs_key:
+        api_key = typer.prompt(
+            "  API key (leave blank to keep current key)",
+            default=config.api_key or "",
+            hide_input=True,
+        )
+    else:
+        api_key = ""
+
     draft_model = typer.prompt(
         "  Draft model (used for post generation)",
-        default=config.draft_model,
+        default=default_draft,
     )
     confirm_model = typer.prompt(
         "  Confirm model (used for stack confirmation, can be smaller/same)",
-        default=config.confirm_model,
+        default=default_confirm,
     )
 
-    config.omniroute_base_url = api_url.strip().rstrip("/")
+    config.api_base_url = api_url.strip().rstrip("/")
     config.api_key = api_key.strip()
     config.draft_model = draft_model.strip()
     config.confirm_model = confirm_model.strip()
@@ -272,7 +296,7 @@ def config_command() -> None:
         else ("set" if config.api_key else "not set")
     )
     console.print("  Current settings:")
-    console.print(f"    API URL       : [green]{config.omniroute_base_url}[/green]")
+    console.print(f"    API URL       : [green]{config.api_base_url}[/green]")
     console.print(f"    API key       : [green]{masked}[/green]")
     console.print(f"    Draft model   : [green]{config.draft_model}[/green]")
     console.print(f"    Confirm model : [green]{config.confirm_model}[/green]")
@@ -302,7 +326,7 @@ def status_command() -> None:
         if len(config.api_key) > 12
         else ("set" if config.api_key else "not set")
     )
-    console.print(f"\n  [dim]API URL    : {config.omniroute_base_url}[/dim]")
+    console.print(f"\n  [dim]API URL    : {config.api_base_url}[/dim]")
     console.print(f"  [dim]API key    : {masked}[/dim]")
     console.print(f"  [dim]Draft model: {config.draft_model}[/dim]")
     console.print()

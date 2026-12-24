@@ -37,18 +37,62 @@ _DEFAULT_EXCLUDED_DIRS = [
 ]
 
 
+PROVIDER_PRESETS = {
+    "1": {
+        "name": "Groq",
+        "base_url": "https://api.groq.com/openai/v1",
+        "draft_model": "openai/gpt-oss-120b",
+        "confirm_model": "openai/gpt-oss-20b",
+        "key_url": "https://console.groq.com/keys",
+        "needs_key": True,
+    },
+    "2": {
+        "name": "Google Gemini",
+        "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+        "draft_model": "gemini-3.5-flash-lite",
+        "confirm_model": "gemini-3.5-flash-lite",
+        "key_url": "https://aistudio.google.com/apikey",
+        "needs_key": True,
+    },
+    "3": {
+        "name": "OpenRouter",
+        "base_url": "https://openrouter.ai/api/v1",
+        "draft_model": "meta-llama/llama-3.3-70b-instruct:free",
+        "confirm_model": "meta-llama/llama-3.2-3b-instruct:free",
+        "key_url": "https://openrouter.ai/keys",
+        "needs_key": True,
+    },
+    "4": {
+        "name": "Ollama (local, no API key)",
+        "base_url": "http://localhost:11434/v1",
+        "draft_model": "llama3.2",
+        "confirm_model": "llama3.2",
+        "key_url": "https://ollama.com",
+        "needs_key": False,
+    },
+    "5": {
+        "name": "Custom OpenAI-compatible API",
+        "base_url": "",
+        "draft_model": "",
+        "confirm_model": "",
+        "key_url": "",
+        "needs_key": True,
+    },
+}
+
+
 class BuildToPostConfig(BaseModel):
     """Validated configuration model."""
 
-    omniroute_base_url: str = "http://localhost:20128/v1"
-    api_key: str = ""  # Optional — needed for cloud providers like OpenRouter
-    draft_model: str = "gpt-4o"
-    confirm_model: str = "gpt-4o-mini"
+    api_base_url: str = "https://api.groq.com/openai/v1"
+    api_key: str = ""  # Optional for local providers like Ollama
+    draft_model: str = "openai/gpt-oss-120b"
+    confirm_model: str = "openai/gpt-oss-20b"
     max_files_scanned: int = 300
     max_file_size_bytes: int = 512_000  # 500 KB
     excluded_dirs: List[str] = _DEFAULT_EXCLUDED_DIRS
 
-    @field_validator("omniroute_base_url")
+    @field_validator("api_base_url")
     @classmethod
     def strip_trailing_slash(cls, v: str) -> str:
         return v.rstrip("/")
@@ -59,20 +103,23 @@ def _default_toml() -> str:
     excluded = "\n".join(f'  "{d}",' for d in _DEFAULT_EXCLUDED_DIRS)
     return f"""\
 # BuildToPost configuration
-# Edit these values to match your setup.
+# Edit these values to match your LLM provider, or run `buildtopost config`.
 
-# LLM API endpoint — OpenRouter: https://openrouter.ai/api/v1
-#                  — Local OmniRoute: http://localhost:20128/v1
-omniroute_base_url = "http://localhost:20128/v1"
+# Any OpenAI-compatible API endpoint:
+#   Groq          : https://api.groq.com/openai/v1
+#   Google Gemini : https://generativelanguage.googleapis.com/v1beta/openai
+#   OpenRouter    : https://openrouter.ai/api/v1
+#   Ollama (local): http://localhost:11434/v1
+api_base_url = "https://api.groq.com/openai/v1"
 
-# API key for the endpoint above (leave empty for local OmniRoute)
+# API key for the endpoint above (leave empty for local providers like Ollama)
 api_key = ""
 
 # Model used for full LinkedIn post draft generation
-draft_model = "gpt-4o"
+draft_model = "openai/gpt-oss-120b"
 
-# Model used for the cheap stack-confirmation step (can be smaller/faster)
-confirm_model = "gpt-4o-mini"
+# Model used for the quick stack-confirmation step (can be smaller/faster)
+confirm_model = "openai/gpt-oss-20b"
 
 # Scanner limits
 max_files_scanned = 300
@@ -113,7 +160,7 @@ def _write_config(config: BuildToPostConfig) -> None:
     content = f"""\
 # BuildToPost configuration
 
-omniroute_base_url = "{config.omniroute_base_url}"
+api_base_url = "{config.api_base_url}"
 api_key = "{config.api_key}"
 draft_model = "{config.draft_model}"
 confirm_model = "{config.confirm_model}"

@@ -6,138 +6,99 @@
 buildtopost
 ```
 
-Run this from any completed project directory. It scans your project (PRD/TRD → README → dependencies → git history), drafts a LinkedIn post using an LLM, lets you review/rewrite it in the terminal, then posts directly to your LinkedIn profile.
+Run this from any completed project directory. It scans your project (PRD/TRD → README → dependencies → git history), drafts a LinkedIn post using any OpenAI-compatible LLM API, lets you review/rewrite it in the terminal, then posts directly to your LinkedIn profile.
 
 ---
 
 ## Table of Contents
 
-1. [Prerequisites](#prerequisites)
-2. [Install](#install)
-3. [First-Time Setup](#first-time-setup)
-   - [Step 1 — Set up OmniRoute](#step-1--set-up-omniroute)
-   - [Step 2 — Set up LinkedIn](#step-2--set-up-linkedin)
-   - [Step 3 — Configure BuildToPost](#step-3--configure-buildtopost)
-4. [Usage](#usage)
-5. [Commands](#commands)
-6. [How it works](#how-it-works)
-7. [Privacy & Security](#privacy--security)
-
----
-
-## Prerequisites
-
-- Python 3.10+
-- [pipx](https://pipx.pypa.io/) (`pip install pipx && pipx ensurepath`)
-- [git](https://git-scm.com/) (optional — for richer git-history context)
-- An AI provider API key (OpenAI, Anthropic, Gemini, etc.)
+1. [Install](#install)
+2. [Quick Setup (3 Steps)](#quick-setup-3-steps)
+3. [Usage](#usage)
+4. [Commands](#commands)
+5. [How it works](#how-it-works)
+6. [Privacy & Security](#privacy--security)
 
 ---
 
 ## Install
 
-**From the private GitHub repo (recommended):**
-
 ```bash
-pipx install git+ssh://git@github.com/<your-username>/buildtopost.git
+pipx install git+https://github.com/websydestudio/BuildToPost.git
 ```
 
-> Make sure your SSH key is configured for GitHub first (`ssh -T git@github.com`).
+*(Don't have `pipx`? Install it with `pip install pipx && pipx ensurepath`. Requires Python 3.10+ and optionally `git`.)*
 
-**Locally for development:**
+**For local development:**
 
 ```bash
-cd /path/to/BuildToPost
+git clone https://github.com/websydestudio/BuildToPost.git
+cd BuildToPost
 pip install -e .
 ```
 
----
-
-## First-Time Setup
-
-### Step 1 — Set up OmniRoute
-
-OmniRoute is a lightweight local gateway that accepts your AI provider API key and exposes an OpenAI-compatible endpoint. BuildToPost talks to it at `http://localhost:20128/v1`.
-
-**Install OmniRoute:**
-
-```bash
-pip install omniroute   # or: pipx install omniroute
-```
-
-**Configure it with your API key** (example with OpenAI):
-
-```bash
-omniroute config set openai.api_key sk-...your-key...
-```
-
-For Anthropic:
-```bash
-omniroute config set anthropic.api_key sk-ant-...your-key...
-```
-
-**Start OmniRoute** (run this in a separate terminal or as a background service):
-
-```bash
-omniroute start
-# Listening on http://localhost:20128
-```
-
-> OmniRoute handles model routing, fallbacks, and token management. BuildToPost just calls it like any OpenAI-compatible API.
-
-**Test it:**
-```bash
-curl http://localhost:20128/v1/models
-```
-
-You should see a JSON list of available models. Note their names — you'll use them in Step 3.
+> **Tip:** Using an AI coding assistant like **Antigravity** or **Claude Code** is generally preferred for faster setup, configuration, and debugging.
 
 ---
 
-### Step 2 — Set up LinkedIn
+## Quick Setup (3 Steps)
 
-You need a **LinkedIn Developer App** (free, takes ~5 minutes):
+### 1. Get a Free LLM API Key
 
-1. Go to **https://www.linkedin.com/developers/apps**
-2. Click **"Create app"**
-   - App name: anything (e.g. "BuildToPost")
-   - LinkedIn page: your own profile page
-   - App logo: optional
-3. Under the **"Products"** tab → request access to **"Share on LinkedIn"**
-   - This gives you the `w_member_social` scope
-4. Under the **"Auth"** tab → find **"OAuth 2.0 settings"** → add this Redirect URL:
-   ```
-   http://localhost:8765/callback
-   ```
-5. Copy your **Client ID** and **Client Secret** from the Auth tab.
+BuildToPost works with **any OpenAI-compatible `/chat/completions` API**:
 
-Now run:
-
-```bash
-buildtopost auth
-```
-
-It will ask for your Client ID and Client Secret, then open LinkedIn in your browser. Click **"Allow"** and the callback is captured automatically. Done — tokens are stored securely in your OS keychain.
-
-> Tokens are valid for ~60 days. `buildtopost status` shows the expiry. Re-run `buildtopost auth` when expired.
+| Provider | Get API Key | Base URL | Suggested Model |
+|---|---|---|---|
+| **Google Gemini** | https://aistudio.google.com/apikey | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-3.5-flash-lite` |
+| **Groq** | https://console.groq.com/keys | `https://api.groq.com/openai/v1` | `openai/gpt-oss-120b` |
+| **OpenRouter** | https://openrouter.ai/keys | `https://openrouter.ai/api/v1` | `meta-llama/llama-3.3-70b-instruct:free` |
+| **Ollama** *(local, free)* | https://ollama.com | `http://localhost:11434/v1` | `llama3.2` |
+| **Custom** | Your provider | Any `/v1` OpenAI-compatible URL | Any model name |
 
 ---
 
-### Step 3 — Configure BuildToPost
+### 2. Configure BuildToPost
+
+Run the interactive setup wizard:
 
 ```bash
 buildtopost config
 ```
 
-Enter your model names (the names OmniRoute uses — check `omniroute list-models` or the `/v1/models` endpoint):
+Choose your provider (e.g., `2` for Google Gemini), press **Enter** to accept the prefilled base URL and models, and paste your API key.
 
-```
-OmniRoute base URL    [http://localhost:20128/v1]: <Enter>
-Draft model           [gpt-4o]: claude-3-5-sonnet-20241022
-Confirm model         [gpt-4o-mini]: claude-3-haiku-20240307
+**Or configure Google Gemini directly in one terminal command** (after running `buildtopost config` once or creating `~/.buildtopost/config.toml` — keeps your saved API key):
+
+```bash
+python3 -c '
+import pathlib, re
+p = pathlib.Path.home() / ".buildtopost/config.toml"
+text = p.read_text()
+text = re.sub(r"^api_base_url = .*", "api_base_url = \"https://generativelanguage.googleapis.com/v1beta/openai\"", text, flags=re.M)
+text = re.sub(r"^draft_model = .*", "draft_model = \"gemini-3.5-flash-lite\"", text, flags=re.M)
+text = re.sub(r"^confirm_model = .*", "confirm_model = \"gemini-3.5-flash-lite\"", text, flags=re.M)
+p.write_text(text)
+print("Updated ~/.buildtopost/config.toml")
+'
 ```
 
-Config is saved to `~/.buildtopost/config.toml` and you can edit it directly anytime.
+> **Note:** Google AI Studio's root URL is `https://generativelanguage.googleapis.com`, but OpenAI-compatible clients require `/v1beta/openai` at the end.
+
+---
+
+### 3. Connect LinkedIn (One-Time)
+
+1. Go to **https://www.linkedin.com/developers/apps** → **Create app**
+2. Under **Products**, request **"Share on LinkedIn"** and **"Sign In with LinkedIn using OpenID Connect"**
+3. Under **Auth → OAuth 2.0 settings**, add Redirect URL:
+   ```
+   http://localhost:8765/callback
+   ```
+4. Copy your **Client ID** and **Client Secret**, then run:
+   ```bash
+   buildtopost auth
+   ```
+   Click **Allow** in the browser window that opens. Tokens are stored in your OS keychain (~60 days validity).
 
 ---
 
@@ -153,8 +114,8 @@ buildtopost
 
 The flow:
 1. Scans your project (reads PRD/TRD → README → package manifests → git log)
-2. Shows detected tech stack — confirm, edit, or skip
-3. Generates a LinkedIn post draft using your LLM
+2. Shows detected tech stack — confirm (`y`), edit (`e`), or skip (`n`)
+3. Generates a LinkedIn post draft using your configured LLM
 4. Shows the draft — press `y` to post, `r` to rewrite, `n` to cancel
 5. On `y`, posts directly to your LinkedIn profile
 
@@ -171,11 +132,11 @@ The tool regenerates with your feedback and shows the new draft. Repeat as many 
 | Command | Description |
 |---|---|
 | `buildtopost` | Main flow — scan, draft, review, post |
-| `buildtopost [path]` | Run against a specific project directory |
-| `buildtopost --rescan` | Ignore saved state and start a fresh scan |
+| `buildtopost --path <dir>` | Run against a specific project directory (`-p`) |
+| `buildtopost --rescan` | Ignore saved state and start a fresh scan (`-r`) |
 | `buildtopost auth` | One-time LinkedIn OAuth setup |
-| `buildtopost config` | Configure OmniRoute URL and model names |
-| `buildtopost status` | Check LinkedIn token validity |
+| `buildtopost config` | Choose LLM provider preset, API key, and model names |
+| `buildtopost status` | Check LinkedIn token validity and active LLM config |
 
 ---
 
@@ -190,7 +151,7 @@ The tool regenerates with your feedback and shows the new draft. Repeat as many 
 
 **Excluded always:** `.git`, `node_modules`, `venv`/`.venv`, `dist`, `build`, `__pycache__`, `.env*` files, binaries, files over 500KB.
 
-**Secret redaction:** All extracted text is redacted of API key patterns, `sk-` prefixed strings, AWS key formats, bearer tokens, and `key=`/`token=`/`secret=` assignments before anything is sent to the LLM.
+**Secret redaction:** All extracted text is redacted of API key patterns (`sk-`, `ant-`, `gsk_`, `AIza`, AWS keys, GitHub PATs), bearer tokens, and `key=`/`token=`/`secret=` assignments before anything is sent to the LLM.
 
 **Resumable:** State is saved to `.buildtopost/state.json` after each stage. If the tool crashes or your network drops, re-running picks up from where it left off.
 
@@ -201,7 +162,7 @@ The tool regenerates with your feedback and shows the new draft. Repeat as many 
 - `.env*` files are **never read**
 - All extracted content is **redacted** of secret patterns before reaching the LLM
 - LinkedIn tokens are stored in your **OS keychain** (macOS Keychain, Windows Credential Manager, Linux Secret Service) — never in any file
-- No telemetry — data goes only to OmniRoute (your local LLM gateway) and LinkedIn (when you approve a post)
+- No telemetry — data goes only to your configured LLM provider and LinkedIn (when you approve a post with `y`)
 - Drafts are stored locally at `.buildtopost/state.json` — this directory is auto-gitignored
 
 ---
@@ -212,7 +173,4 @@ The tool regenerates with your feedback and shows the new draft. Repeat as many 
 pipx upgrade buildtopost
 ```
 
-Or if the entry point changed:
-```bash
-pipx reinstall buildtopost
-```
+Or if installed locally with `pip install -e .`, just `git pull`.

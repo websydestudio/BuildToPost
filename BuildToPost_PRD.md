@@ -36,8 +36,8 @@ The builder themselves. Not a general-purpose product — no persona work needed
    - Prompts: `[y]` confirm / `[e]` edit / `[n]` skip confirmation and proceed anyway
    - Purpose: catch scanner misreads before spending a full generation on a wrong premise
 
-4. **Draft generation (via OmniRoute)**
-   - Sends scanned project profile to an LLM through the local OmniRoute endpoint (OpenAI-compatible, default `http://localhost:20128/v1`)
+4. **Draft generation (via any OpenAI-compatible LLM API)**
+   - Sends scanned project profile to the configured OpenAI-compatible endpoint (e.g. Groq, Google Gemini, OpenRouter, or local Ollama)
    - Tone is inferred per project by the LLM (not fixed), based on what the project itself suggests
    - Model name is a config value, not hardcoded — default to a mid/high-quality connected model for the draft call, any connected model for the stack-confirmation call
 
@@ -72,7 +72,7 @@ N/A — this is a CLI tool. All interaction happens through terminal prompts:
 1. User finishes a project, runs `buildtopost` from the project's root directory
 2. Tool scans project (PRD/TRD → README → manifests → git log → signatures as fallback)
 3. Tool prints detected stack summary, user confirms (`y`)
-4. Tool generates draft via OmniRoute, prints it in full
+4. Tool generates draft via the configured LLM API, prints it in full
 5. User reviews, types `y`
 6. Tool posts to LinkedIn, confirms success in terminal
 
@@ -92,7 +92,7 @@ N/A — this is a CLI tool. All interaction happens through terminal prompts:
 **Flow 4 — First-time setup**
 1. User installs via `pipx install git+<repo-url>`
 2. User runs `buildtopost auth` (guided one-time LinkedIn OAuth flow, opens browser)
-3. User runs `buildtopost config` to set OmniRoute endpoint/model (or accepts defaults)
+3. User runs `buildtopost config` to choose an LLM provider preset, API key, and model names
 4. Ready to use `buildtopost` in any project going forward
 
 ## 📊 Success Metrics
@@ -119,7 +119,7 @@ This is a personal tool, so "success" is functional, not growth-based:
 - Package skeleton with `pipx`-installable entry point
 - Directory scanner with exclusion rules, secret redaction, size limits
 - PRD/TRD/README/manifest/git-log extraction logic
-- OmniRoute integration for draft generation
+- OpenAI-compatible LLM client integration for draft generation
 - Terminal output of a draft (no posting, no auth yet) — validates scan + draft quality first
 
 **Phase 2 — Review loop + LinkedIn posting**
@@ -142,9 +142,9 @@ This is a personal tool, so "success" is functional, not growth-based:
 
 ## 🔐 Privacy & Safety
 - `.env*` and common secret-file patterns are never read into memory for LLM context
-- Regex-based redaction pass on all extracted content (API key patterns, AWS key formats, generic token patterns) before anything is sent to OmniRoute
-- LinkedIn tokens and any provider API keys stored via OS credential manager (`keyring`), never in plaintext files or committed to any repo
-- No telemetry, no data sent anywhere except: OmniRoute (for draft generation) and LinkedIn (for posting) — both user-initiated, user-approved actions
+- Regex-based redaction pass on all extracted content (API key patterns, AWS key formats, generic token patterns) before anything is sent to the LLM provider
+- LinkedIn tokens stored via OS credential manager (`keyring`), never in plaintext files or committed to any repo
+- No telemetry, no data sent anywhere except: the configured LLM provider (for draft generation) and LinkedIn (for posting) — both user-initiated, user-approved actions
 - Drafts stored locally as plain files (low sensitivity, informational only)
 
 ## ✅ Definition of Done (v1)

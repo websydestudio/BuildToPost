@@ -67,8 +67,8 @@ _SECRET_PATTERNS: List[re.Pattern[str]] = [
         r'|password|passwd|pwd|secret|token)\s*[:=]\s*["\']?[\w\-./+]{8,}["\']?',
         re.IGNORECASE,
     ),
-    # OpenAI/Anthropic style keys: sk-, sk-proj-, ant-
-    re.compile(r'\b(sk-[a-zA-Z0-9\-_]{20,}|ant-[a-zA-Z0-9\-_]{20,})', re.IGNORECASE),
+    # OpenAI/Anthropic/Groq/Google API keys
+    re.compile(r'\b(sk-[a-zA-Z0-9\-_]{20,}|ant-[a-zA-Z0-9\-_]{20,}|gsk_[a-zA-Z0-9]{20,}|AIza[0-9A-Za-z\-_]{35})', re.IGNORECASE),
     # AWS access key IDs
     re.compile(r'\bAKIA[0-9A-Z]{16}\b'),
     # AWS secret-like base64 blobs following common AWS patterns
@@ -426,7 +426,7 @@ def _derive_stack(manifest_contents: List[str], all_files: List[Path]) -> str:
         # Top extension by count
         top_ext = max(ext_counts, key=lambda e: ext_counts[e])
         lang = _EXT_STACK_MAP[top_ext]
-        if lang not in found.values():
+        if lang not in found:
             found[lang] = True
 
     if not found:

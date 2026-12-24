@@ -1,4 +1,4 @@
-"""OmniRoute LLM client for BuildToPost.
+"""OpenAI-compatible LLM client for BuildToPost.
 
 Handles:
   - Draft generation (full post draft)
@@ -130,7 +130,7 @@ def _map_reduce_profile(base_url: str, model: str, profile: str, api_key: str = 
     """Split profile into sections and summarize each, then recombine."""
     # Split on section headers (===...===)
     import re
-    sections = re.split(r"(=== .+? ===", profile)
+    sections = re.split(r"(=== .+? ===)", profile)
 
     summaries: List[str] = []
     i = 0
@@ -164,6 +164,7 @@ def generate_draft(
     config: BuildToPostConfig,
     feedback: Optional[str] = None,
     previous_drafts: Optional[List[str]] = None,
+    detected_stack: Optional[str] = None,
 ) -> str:
     """Generate (or revise) a LinkedIn post draft.
 
@@ -172,6 +173,7 @@ def generate_draft(
         config: BuildToPost config (for model names and base URL).
         feedback: User feedback for a rewrite, or None for the initial draft.
         previous_drafts: All previous draft versions (for rewrite context).
+        detected_stack: User-confirmed or edited tech stack summary.
 
     Returns:
         The generated draft text.
@@ -184,7 +186,9 @@ def generate_draft(
         Console(stderr=True).print(
             f"[yellow]Profile is {token_count:,} tokens — applying map-reduce summarization...[/yellow]"
         )
-        profile = _map_reduce_profile(config.omniroute_base_url, config.draft_model, profile, api_key=config.api_key)
+        profile = _map_reduce_profile(config.api_base_url, config.draft_model, profile, api_key=config.api_key)
+
+    stack_section = f"\n\nConfirmed tech stack: {detected_stack}" if detected_stack else ""
 
     if feedback is None:
         # Initial draft
@@ -192,7 +196,7 @@ def generate_draft(
             {"role": "system", "content": _DRAFT_SYSTEM_PROMPT},
             {
                 "role": "user",
-                "content": f"Here is the project context:\n\n{profile}\n\n"
+                "content": f"Here is the project context:\n\n{profile}{stack_section}\n\n"
                            "Write a LinkedIn post about this project.",
             },
         ]
@@ -209,7 +213,7 @@ def generate_draft(
             {
                 "role": "user",
                 "content": (
-                    f"Project context:\n\n{profile}"
+                    f"Project context:\n\n{profile}{stack_section}"
                     f"{history_context}\n\n"
                     f"Author feedback: {feedback}\n\n"
                     "Please revise the draft based on this feedback."
@@ -217,7 +221,7 @@ def generate_draft(
             },
         ]
 
-    return _chat(config.omniroute_base_url, config.draft_model, messages, api_key=config.api_key)
+    return _chat(config.api_base_url, config.draft_model, messages, api_key=config.api_key)
 
 
 def summarize_stack(
@@ -240,7 +244,7 @@ def summarize_stack(
                 ),
             },
         ]
-        return _chat(config.omniroute_base_url, config.confirm_model, messages, timeout=15.0, api_key=config.api_key)
+        return _chat(config.api_base_url, config.confirm_model, messages, timeout=15.0, api_key=config.api_key)
     except Exception:
         # Non-critical — fall back to local detection
         return detected_stack
