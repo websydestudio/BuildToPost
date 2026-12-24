@@ -18,6 +18,7 @@ Run this from any completed project directory. It scans your project (PRD/TRD �
 4. [Commands](#commands)
 5. [How it works](#how-it-works)
 6. [Privacy & Security](#privacy--security)
+7. [Roadmap (Next Version)](#roadmap-next-version)
 
 ---
 
@@ -147,7 +148,8 @@ The tool regenerates with your feedback and shows the new draft. Repeat as many 
 2. `README.md` — read in full
 3. `package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`, etc. — for stack detection
 4. Git log — for project narrative
-5. Code signatures (function/class names from central files) — only as a fallback
+5. Public GitHub & production links — automatically detects the GitHub repository URL (via `gh` CLI when logged in, or `git remote` + GitHub API) **only if the repository visibility is `PUBLIC`** (private repos are never included), plus any configured production/homepage URL, and includes them in the LinkedIn draft
+6. Code signatures (function/class names from central files) — only as a fallback
 
 **Excluded always:** `.git`, `node_modules`, `venv`/`.venv`, `dist`, `build`, `__pycache__`, `.env*` files, binaries, files over 500KB.
 
@@ -174,3 +176,12 @@ pipx upgrade buildtopost
 ```
 
 Or if installed locally with `pip install -e .`, just `git pull`.
+
+---
+
+## Roadmap (Next Version)
+
+Planned features for upcoming releases:
+
+- **Localhost runner & visual capture** — automatically start local dev servers (`localhost`), capture screenshots of the running app, and attach them to your LinkedIn post
+- **Demo video recording** — record short app walkthrough videos and attach them directly to LinkedIn posts

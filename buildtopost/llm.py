@@ -37,6 +37,7 @@ Guidelines:
   specific not generic). No bullet-point walls.
 - Write in first person. Do not invent details not grounded in the project context.
 - Do NOT add placeholder text like [INSERT X HERE]. Write the complete post.
+- If "Project Links" (a public GitHub repository URL and/or a production/live URL) are provided in the context, include them naturally at the end of the post. Never invent or guess URLs that are not in the context.
 - Output ONLY the post text — no preamble, no "Here is your post:", no markdown headers.
 """
 
@@ -45,7 +46,7 @@ You are an expert LinkedIn ghostwriter. You previously wrote a LinkedIn post dra
 for a software project and the author has requested revisions.
 
 Revise the draft based on the feedback provided. Keep what's working, change only 
-what the feedback addresses. Output ONLY the revised post text — no preamble.
+what the feedback addresses, and preserve any provided public GitHub or production URLs unless asked to remove them. Output ONLY the revised post text — no preamble.
 """
 
 _STACK_SYSTEM_PROMPT = """\

@@ -13,12 +13,19 @@ All extracted text passes through redact_secrets() before leaving this module.
 from __future__ import annotations
 
 import fnmatch
+import json
 import re
 import subprocess
 from pathlib import Path
 from typing import List, Optional, Tuple
 
+import httpx
 from rich.console import Console
+
+try:
+    import tomllib
+except ImportError:  # Python 3.10
+    tomllib = None  # type: ignore[assignment]
 
 console = Console(stderr=True)
 
@@ -94,6 +101,114 @@ def redact_secrets(text: str) -> str:
 # ---------------------------------------------------------------------------
 # Git log extraction
 # ---------------------------------------------------------------------------
+
+def _is_public_http_url(url: str) -> bool:
+    """Return True if url is a non-local http(s) URL."""
+    u = url.strip()
+    if not u.startswith(("http://", "https://")):
+        return False
+    lower = u.lower()
+    return not any(h in lower for h in ("localhost", "127.0.0.1", "0.0.0.0"))
+
+
+def _parse_github_slug(remote_url: str) -> Optional[str]:
+    """Extract 'owner/repo' from a GitHub remote URL, or None if not GitHub."""
+    match = re.search(
+        r"github\.com[:/](?P<owner>[^/]+)/(?P<repo>[^/\s]+?)(?:\.git)?/?$",
+        remote_url.strip(),
+    )
+    if not match:
+        return None
+    return f"{match.group('owner')}/{match.group('repo')}"
+
+
+def _detect_project_links(project_root: Path) -> Tuple[Optional[str], Optional[str]]:
+    """Detect public GitHub repo URL and production/live URL if available.
+
+    Prefers `gh` CLI when logged in; falls back to `git remote` + GitHub public API.
+    Never returns private or internal repository URLs.
+    """
+    github_url: Optional[str] = None
+    production_url: Optional[str] = None
+
+    # 1. Prefer GitHub CLI (`gh`) if installed and authenticated
+    try:
+        proc = subprocess.run(
+            ["gh", "repo", "view", "--json", "url,visibility,homepageUrl"],
+            cwd=str(project_root),
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        if proc.returncode == 0 and proc.stdout.strip():
+            data = json.loads(proc.stdout)
+            if str(data.get("visibility", "")).upper() == "PUBLIC":
+                url = (data.get("url") or "").strip()
+                if url:
+                    github_url = url
+            homepage = (data.get("homepageUrl") or "").strip()
+            if homepage and _is_public_http_url(homepage):
+                production_url = homepage
+    except (subprocess.SubprocessError, OSError, json.JSONDecodeError):
+        pass
+
+    # 2. Fallback: git remote + unauthenticated GitHub REST API (succeeds only for public repos)
+    if github_url is None:
+        try:
+            remote_proc = subprocess.run(
+                ["git", "remote", "get-url", "origin"],
+                cwd=str(project_root),
+                capture_output=True,
+                text=True,
+                timeout=3,
+            )
+            if remote_proc.returncode == 0 and remote_proc.stdout.strip():
+                slug = _parse_github_slug(remote_proc.stdout)
+                if slug:
+                    resp = httpx.get(
+                        f"https://api.github.com/repos/{slug}",
+                        headers={"Accept": "application/vnd.github+json"},
+                        timeout=5.0,
+                    )
+                    if resp.status_code == 200:
+                        repo_data = resp.json()
+                        if repo_data.get("private") is False:
+                            github_url = repo_data.get("html_url") or f"https://github.com/{slug}"
+                            homepage = (repo_data.get("homepage") or "").strip()
+                            if not production_url and homepage and _is_public_http_url(homepage):
+                                production_url = homepage
+        except (subprocess.SubprocessError, OSError, httpx.HTTPError, ValueError):
+            pass
+
+    # 3. Fallback for production URL from package.json / pyproject.toml
+    if production_url is None:
+        pkg_json = project_root / "package.json"
+        if pkg_json.is_file():
+            try:
+                pkg = json.loads(pkg_json.read_text(encoding="utf-8", errors="replace"))
+                hp = (pkg.get("homepage") or "").strip()
+                if hp and _is_public_http_url(hp) and "github.com/" not in hp.lower():
+                    production_url = hp
+            except (OSError, ValueError):
+                pass
+
+    if production_url is None and tomllib is not None:
+        pyproject = project_root / "pyproject.toml"
+        if pyproject.is_file():
+            try:
+                py_data = tomllib.loads(pyproject.read_text(encoding="utf-8", errors="replace"))
+                urls = py_data.get("project", {}).get("urls", {})
+                if isinstance(urls, dict):
+                    for key in ("Homepage", "homepage", "Website", "website", "Live", "live", "Demo", "demo"):
+                        val = str(urls.get(key) or "").strip()
+                        if val and _is_public_http_url(val) and "github.com/" not in val.lower():
+                            production_url = val
+                            break
+            except (OSError, ValueError):
+                pass
+
+    return github_url, production_url
+
 
 def _extract_git_log(project_root: Path) -> Optional[str]:
     """Return git log as a string, or None if not a git repo."""
@@ -292,6 +407,16 @@ def scan_project(
     git_log = _extract_git_log(project_root)
     if git_log:
         sections.append("=== Git History ===\n" + git_log)
+
+    # --- Project Links (public GitHub repo & production URL) ---
+    github_url, production_url = _detect_project_links(project_root)
+    link_lines: List[str] = []
+    if github_url:
+        link_lines.append(f"GitHub Repository (public): {github_url}")
+    if production_url:
+        link_lines.append(f"Production / Live URL: {production_url}")
+    if link_lines:
+        sections.append("=== Project Links ===\n" + "\n".join(link_lines))
 
     # --- Priority 5: Code signatures (fallback) ---
     if files_scanned < max_files:
