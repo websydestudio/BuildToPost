@@ -8,6 +8,8 @@ b2p
 
 Run this from any completed project directory. It scans your project (PRD/TRD → README → dependencies → git history), drafts a LinkedIn post using any OpenAI-compatible LLM API, lets you review/rewrite it in the terminal, then posts directly to your LinkedIn profile.
 
+![BuildToPost CLI Demo](assets/demo.png)
+
 ---
 
 ## Table of Contents
