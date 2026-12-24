@@ -119,8 +119,11 @@ The flow:
 1. Scans your project (reads PRD/TRD → README → package manifests → git log)
 2. Shows detected tech stack — confirm (`y`), edit (`e`), or skip (`n`)
 3. Generates a LinkedIn post draft using your configured LLM
-4. Shows the draft — press `y` to post, `r` to rewrite, `n` to cancel
-5. On `y`, posts directly to your LinkedIn profile
+4. Shows the draft — press `y` to post, `a` to add a line, `r` to rewrite, `n` to cancel
+5. On `y`, optionally attach image(s) (`.png`, `.jpg`, `.jpeg`, `.gif`, up to 9) or a single video (`.mp4`, `.mov`, `.avi`, `.wmv`) by pasting/dragging file path(s), or press Enter to post text-only
+6. Uploads any attached media and posts directly to your LinkedIn profile
+
+*(Note: LinkedIn does not allow mixing images and videos in a single post.)*
 
 **Rewrite example:**
 ```

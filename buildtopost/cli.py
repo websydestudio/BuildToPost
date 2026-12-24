@@ -20,7 +20,7 @@ from rich.rule import Rule
 from .config import PROVIDER_PRESETS, load_config, _write_config
 from .linkedin import auth_flow, check_token_status, post_to_linkedin
 from .llm import generate_draft, summarize_stack
-from .review import review_draft_loop, stack_confirmation_prompt
+from .review import prompt_media_attachments, review_draft_loop, stack_confirmation_prompt
 from .scanner import scan_project
 from .state import STAGES, BuildToPostState, load_state, new_state, save_state
 
@@ -179,9 +179,11 @@ def main(
     if action == "cancel":
         raise typer.Exit(0)
 
+    media_paths = prompt_media_attachments()
+
     # === Stage 5: Post to LinkedIn ===
     console.print(Rule("[dim]Posting to LinkedIn...[/dim]"))
-    success, message = post_to_linkedin(final_draft)
+    success, message = post_to_linkedin(final_draft, media_paths=media_paths)
 
     if success:
         state.stage = "posted"

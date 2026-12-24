@@ -16,10 +16,12 @@ Posting:
 from __future__ import annotations
 
 import json
+import mimetypes
 import threading
 import webbrowser
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 from typing import Optional, Tuple
 from urllib.parse import parse_qs, urlencode, urlparse
 
@@ -45,7 +47,9 @@ _EXPIRY_KEY = "token_expiry"
 _AUTH_URL = "https://www.linkedin.com/oauth/v2/authorization"
 _TOKEN_URL = "https://www.linkedin.com/oauth/v2/accessToken"
 _UGCPOSTS_URL = "https://api.linkedin.com/v2/ugcPosts"
+_REGISTER_UPLOAD_URL = "https://api.linkedin.com/v2/assets?action=registerUpload"
 _ME_URL = "https://api.linkedin.com/v2/userinfo"
+_VIDEO_EXTENSIONS = {".mp4", ".mov", ".avi", ".wmv"}
 _SCOPE = "openid profile w_member_social"
 _REDIRECT_URI = "http://localhost:8765/callback"
 _CALLBACK_PORT = 8765
@@ -328,8 +332,68 @@ def _get_linkedin_person_urn(access_token: str) -> Optional[str]:
     return None
 
 
-def post_to_linkedin(draft_text: str) -> Tuple[bool, str]:
-    """Post the approved draft to LinkedIn via ugcPosts.
+def _upload_media_asset(
+    client: httpx.Client,
+    access_token: str,
+    person_urn: str,
+    file_path: Path,
+    is_video: bool,
+) -> str:
+    """Register and upload a single image or video file to LinkedIn Assets API."""
+    recipe = (
+        "urn:li:digitalmediaRecipe:feedshare-video"
+        if is_video
+        else "urn:li:digitalmediaRecipe:feedshare-image"
+    )
+    register_payload = {
+        "registerUploadRequest": {
+            "recipes": [recipe],
+            "owner": person_urn,
+            "serviceRelationships": [
+                {
+                    "relationshipType": "OWNER",
+                    "identifier": "urn:li:userGeneratedContent",
+                }
+            ],
+        }
+    }
+
+    reg_resp = client.post(
+        _REGISTER_UPLOAD_URL,
+        json=register_payload,
+        headers={
+            "Authorization": f"Bearer {access_token}",
+            "Content-Type": "application/json",
+            "X-Restli-Protocol-Version": "2.0.0",
+        },
+        timeout=30,
+    )
+    reg_resp.raise_for_status()
+    value = reg_resp.json()["value"]
+    asset_urn = value["asset"]
+    upload_url = value["uploadMechanism"][
+        "com.linkedin.digitalmedia.uploading.MediaUploadHttpRequest"
+    ]["uploadUrl"]
+
+    content_type = mimetypes.guess_type(file_path.name)[0] or "application/octet-stream"
+    put_resp = client.put(
+        upload_url,
+        content=file_path.read_bytes(),
+        headers={
+            "Authorization": f"Bearer {access_token}",
+            "Content-Type": content_type,
+        },
+        timeout=300 if is_video else 60,
+    )
+    put_resp.raise_for_status()
+    return asset_urn
+
+
+def post_to_linkedin(
+    draft_text: str,
+    media_paths: Optional[list[Path]] = None,
+) -> Tuple[bool, str]:
+    """Post the approved draft (with optional media) to LinkedIn via ugcPosts.
 
     Returns:
         (success: bool, message: str)
@@ -353,16 +417,18 @@ def post_to_linkedin(draft_text: str) -> Tuple[bool, str]:
             "Check your token is valid with `b2p status`."
         )
 
+    share_content: dict = {
+        "shareCommentary": {
+            "text": draft_text,
+        },
+        "shareMediaCategory": "NONE",
+    }
+
     payload = {
         "author": person_urn,
         "lifecycleState": "PUBLISHED",
         "specificContent": {
-            "com.linkedin.ugc.ShareContent": {
-                "shareCommentary": {
-                    "text": draft_text,
-                },
-                "shareMediaCategory": "NONE",
-            }
+            "com.linkedin.ugc.ShareContent": share_content,
         },
         "visibility": {
             "com.linkedin.ugc.MemberNetworkVisibility": "PUBLIC",
@@ -371,6 +437,18 @@ def post_to_linkedin(draft_text: str) -> Tuple[bool, str]:
 
     try:
         with httpx.Client(timeout=30) as client:
+            if media_paths:
+                is_video = media_paths[0].suffix.lower() in _VIDEO_EXTENSIONS
+                media_items = []
+                for path in media_paths:
+                    console.print(f"  [dim]Uploading {path.name}...[/dim]")
+                    asset_urn = _upload_media_asset(
+                        client, access_token, person_urn, path, is_video
+                    )
+                    media_items.append({"status": "READY", "media": asset_urn})
+                share_content["shareMediaCategory"] = "VIDEO" if is_video else "IMAGE"
+                share_content["media"] = media_items
+
             resp = client.post(
                 _UGCPOSTS_URL,
                 json=payload,

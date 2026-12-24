@@ -7,6 +7,8 @@ Handles:
 
 from __future__ import annotations
 
+import shlex
+from pathlib import Path
 from typing import Literal, Optional, Tuple
 
 from rich.console import Console
@@ -201,3 +203,83 @@ def _add_line_to_draft(draft: str) -> str:
             pass
 
         console.print(f"  [yellow]Please enter a number between 0 and {len(lines)}, or press Enter for bottom.[/yellow]")
+
+
+# ---------------------------------------------------------------------------
+# Media attachments
+# ---------------------------------------------------------------------------
+
+IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif"}
+VIDEO_EXTENSIONS = {".mp4", ".mov", ".avi", ".wmv"}
+MAX_IMAGES = 9
+
+
+def _parse_media_paths(raw: str) -> list[Path]:
+    """Parse comma-separated file paths, handling drag-and-drop quotes/escapes."""
+    paths: list[Path] = []
+    for part in raw.split(","):
+        token = part.strip()
+        if not token:
+            continue
+        try:
+            parts = shlex.split(token)
+            resolved = " ".join(parts) if parts else token
+        except ValueError:
+            resolved = token.strip("'\"")
+        paths.append(Path(resolved).expanduser())
+    return paths
+
+
+def prompt_media_attachments() -> list[Path]:
+    """Prompt the user to optionally attach image(s) or a video before posting."""
+    console.print()
+    console.print(
+        "  [dim]Attach images (.png, .jpg, .gif) or a video (.mp4, .mov)?[/dim]"
+    )
+    console.print(
+        "  [dim]Paste/drag path(s) separated by commas, or press Enter to post text-only.[/dim]"
+    )
+
+    while True:
+        raw = Prompt.ask("  Media", default="", show_default=False, console=console).strip()
+        if not raw:
+            return []
+
+        paths = _parse_media_paths(raw)
+        if not paths:
+            return []
+
+        valid_paths: list[Path] = []
+        has_image = False
+        has_video = False
+        error: Optional[str] = None
+
+        for p in paths:
+            if not p.is_file():
+                error = f"File not found: {p}"
+                break
+            ext = p.suffix.lower()
+            if ext in IMAGE_EXTENSIONS:
+                has_image = True
+            elif ext in VIDEO_EXTENSIONS:
+                has_video = True
+            else:
+                error = f"Unsupported file type '{ext}' ({p.name})."
+                break
+            valid_paths.append(p)
+
+        if not error and has_image and has_video:
+            error = "LinkedIn doesn't allow mixing images and videos in one post. Attach either image(s) or a video."
+        elif not error and has_video and len(valid_paths) > 1:
+            error = "Only 1 video can be attached per post."
+        elif not error and has_image and len(valid_paths) > MAX_IMAGES:
+            error = f"LinkedIn allows up to {MAX_IMAGES} images per post."
+
+        if error:
+            console.print(f"  [yellow]{error}[/yellow]")
+            continue
+
+        names = ", ".join(p.name for p in valid_paths)
+        kind = "video" if has_video else f"{len(valid_paths)} image(s)"
+        console.print(f"  [green]Attached {kind}:[/green] {names}")
+        return valid_paths
