@@ -3,7 +3,7 @@
 > Turn a finished project into a LinkedIn post in one command.
 
 ```
-buildtopost
+b2p
 ```
 
 Run this from any completed project directory. It scans your project (PRD/TRD → README → dependencies → git history), drafts a LinkedIn post using any OpenAI-compatible LLM API, lets you review/rewrite it in the terminal, then posts directly to your LinkedIn profile.
@@ -63,12 +63,12 @@ BuildToPost works with **any OpenAI-compatible `/chat/completions` API**:
 Run the interactive setup wizard:
 
 ```bash
-buildtopost config
+b2p config
 ```
 
 Choose your provider (e.g., `2` for Google Gemini), press **Enter** to accept the prefilled base URL and models, and paste your API key.
 
-**Or configure Google Gemini directly in one terminal command** (after running `buildtopost config` once or creating `~/.buildtopost/config.toml` — keeps your saved API key):
+**Or configure Google Gemini directly in one terminal command** (after running `b2p config` once or creating `~/.buildtopost/config.toml` — keeps your saved API key):
 
 ```bash
 python3 -c '
@@ -97,7 +97,7 @@ print("Updated ~/.buildtopost/config.toml")
    ```
 4. Copy your **Client ID** and **Client Secret**, then run:
    ```bash
-   buildtopost auth
+   b2p auth
    ```
    Click **Allow** in the browser window that opens. Tokens are stored in your OS keychain (~60 days validity).
 
@@ -109,8 +109,8 @@ print("Updated ~/.buildtopost/config.toml")
 # Navigate to a finished project
 cd ~/projects/my-cool-app
 
-# Run buildtopost
-buildtopost
+# Run b2p
+b2p
 ```
 
 The flow:
@@ -132,12 +132,12 @@ The tool regenerates with your feedback and shows the new draft. Repeat as many 
 
 | Command | Description |
 |---|---|
-| `buildtopost` | Main flow — scan, draft, review, post |
-| `buildtopost --path <dir>` | Run against a specific project directory (`-p`) |
-| `buildtopost --rescan` | Ignore saved state and start a fresh scan (`-r`) |
-| `buildtopost auth` | One-time LinkedIn OAuth setup |
-| `buildtopost config` | Choose LLM provider preset, API key, and model names |
-| `buildtopost status` | Check LinkedIn token validity and active LLM config |
+| `b2p` | Main flow — scan, draft, review, post |
+| `b2p --path <dir>` | Run against a specific project directory (`-p`) |
+| `b2p --rescan` | Ignore saved state and start a fresh scan (`-r`) |
+| `b2p auth` | One-time LinkedIn OAuth setup |
+| `b2p config` | Choose LLM provider preset, API key, and model names |
+| `b2p status` | Check LinkedIn token validity and active LLM config |
 
 ---
 

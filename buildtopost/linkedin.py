@@ -95,7 +95,7 @@ def check_token_status() -> Tuple[bool, str]:
     """
     token = _load_access_token()
     if not token:
-        return False, "No LinkedIn token found. Run `buildtopost auth` to authenticate."
+        return False, "No LinkedIn token found. Run `b2p auth` to authenticate."
 
     expiry = _load_token_expiry()
     if expiry is None:
@@ -104,7 +104,7 @@ def check_token_status() -> Tuple[bool, str]:
     now = datetime.now(tz=timezone.utc)
     if now >= expiry:
         diff = now - expiry
-        return False, f"Token expired {_format_delta(diff)} ago. Run `buildtopost auth` to re-authenticate."
+        return False, f"Token expired {_format_delta(diff)} ago. Run `b2p auth` to re-authenticate."
 
     remaining = expiry - now
     return True, f"Token valid — expires in {_format_delta(remaining)}."
@@ -245,7 +245,7 @@ def auth_flow(client_id: str, client_secret: str) -> bool:
     if not _OAuthCallbackHandler.auth_code:
         console.print(
             "[bold red][ERROR][/bold red] Authorization timed out or no code received. "
-            "Please try `buildtopost auth` again."
+            "Please try `b2p auth` again."
         )
         return False
 
@@ -339,7 +339,7 @@ def post_to_linkedin(draft_text: str) -> Tuple[bool, str]:
     if not _is_token_valid():
         return False, (
             "Your LinkedIn session has expired (or no token found). "
-            "Run `buildtopost auth` to re-authenticate, then re-run this command "
+            "Run `b2p auth` to re-authenticate, then re-run this command "
             "— your draft has been saved."
         )
 
@@ -350,7 +350,7 @@ def post_to_linkedin(draft_text: str) -> Tuple[bool, str]:
     if not person_urn:
         return False, (
             "[ERROR] Could not retrieve your LinkedIn profile ID. "
-            "Check your token is valid with `buildtopost status`."
+            "Check your token is valid with `b2p status`."
         )
 
     payload = {
@@ -386,7 +386,7 @@ def post_to_linkedin(draft_text: str) -> Tuple[bool, str]:
                 error_body = resp.text
                 return False, (
                     f"Your LinkedIn session expired or was revoked (HTTP {resp.status_code}). "
-                    "Run `buildtopost auth` to re-authenticate, then re-run this command "
+                    "Run `b2p auth` to re-authenticate, then re-run this command "
                     "— your draft has been saved.\n"
                     f"LinkedIn error: {error_body}"
                 )

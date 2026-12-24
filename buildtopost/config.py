@@ -103,7 +103,7 @@ def _default_toml() -> str:
     excluded = "\n".join(f'  "{d}",' for d in _DEFAULT_EXCLUDED_DIRS)
     return f"""\
 # BuildToPost configuration
-# Edit these values to match your LLM provider, or run `buildtopost config`.
+# Edit these values to match your LLM provider, or run `b2p config`.
 
 # Any OpenAI-compatible API endpoint:
 #   Groq          : https://api.groq.com/openai/v1

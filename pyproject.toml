@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [project.scripts]
-buildtopost = "buildtopost.cli:app"
+b2p = "buildtopost.cli:app"
 
 [tool.setuptools.packages.find]
 where = ["."]

@@ -1,10 +1,10 @@
 """BuildToPost CLI -- Typer entry point.
 
 Commands:
-  buildtopost          -- main flow: scan -> confirm -> draft -> review -> post
-  buildtopost auth     -- LinkedIn OAuth setup
-  buildtopost config   -- configure LLM endpoint, API key and model names
-  buildtopost status   -- check LinkedIn token validity
+  b2p          -- main flow: scan -> confirm -> draft -> review -> post
+  b2p auth     -- LinkedIn OAuth setup
+  b2p config   -- configure LLM endpoint, API key and model names
+  b2p status   -- check LinkedIn token validity
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from .scanner import scan_project
 from .state import STAGES, BuildToPostState, load_state, new_state, save_state
 
 app = typer.Typer(
-    name="buildtopost",
+    name="b2p",
     help="Turn a finished project into a LinkedIn post in one command.",
     add_completion=False,
     invoke_without_command=True,
@@ -110,7 +110,7 @@ def main(
         if not scanned_profile.strip():
             _error(
                 "Nothing scannable found in this directory. "
-                "Make sure you're running buildtopost from a project's root folder."
+                "Make sure you're running b2p from a project's root folder."
             )
             raise typer.Exit(1)
 
@@ -225,7 +225,7 @@ def auth_command() -> None:
         _error("Authentication failed. See above for details.")
         raise typer.Exit(1)
 
-    _success("You're authenticated! Run `buildtopost` in any project directory to get started.")
+    _success("You're authenticated! Run `b2p` in any project directory to get started.")
 
 
 # ---------------------------------------------------------------------------

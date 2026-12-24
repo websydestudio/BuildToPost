@@ -97,7 +97,7 @@ def _chat(
     except httpx.ConnectError:
         raise httpx.ConnectError(
             f"Could not reach LLM endpoint at {base_url}. "
-            "Check your API URL in `buildtopost config`."
+            "Check your API URL in `b2p config`."
         )
     except httpx.TimeoutException:
         raise httpx.TimeoutException(

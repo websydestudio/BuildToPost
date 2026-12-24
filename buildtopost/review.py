@@ -2,7 +2,7 @@
 
 Handles:
   - Stack confirmation prompt ([y] confirm / [e] edit / [n] skip)
-  - Draft display and y/r/n review loop
+  - Draft display and y/a/r/n review loop
 """
 
 from __future__ import annotations
@@ -80,7 +80,7 @@ def review_draft_loop(
     initial_draft: str,
     generate_revision_fn,  # callable(feedback: str, previous_drafts: list[str]) -> str
 ) -> Tuple[ReviewAction, str]:
-    """Display a draft and run the y/r/n review loop.
+    """Display a draft and run the y/a/r/n review loop.
 
     Args:
         initial_draft: The first draft to display.
@@ -98,8 +98,8 @@ def review_draft_loop(
 
         console.print()
         choice = Prompt.ask(
-            "  [[bold]y[/bold]] post  [[bold]r[/bold]] rewrite  [[bold]n[/bold]] cancel",
-            choices=["y", "r", "n"],
+            "  [[bold]y[/bold]] post  [[bold]a[/bold]] add line  [[bold]r[/bold]] rewrite  [[bold]n[/bold]] cancel",
+            choices=["y", "a", "r", "n"],
             show_choices=False,
             show_default=False,
             console=console,
@@ -108,9 +108,12 @@ def review_draft_loop(
         if choice == "y":
             return "post", current_draft
 
+        elif choice == "a":
+            current_draft = _add_line_to_draft(current_draft)
+
         elif choice == "n":
             console.print(
-                "\n  [dim]Draft cancelled. Your scan is saved — re-run `buildtopost` to draft again.[/dim]\n"
+                "\n  [dim]Draft cancelled. Your scan is saved — re-run `b2p` to draft again.[/dim]\n"
             )
             return "cancel", current_draft
 
@@ -153,3 +156,48 @@ def _get_rewrite_feedback() -> str:
     )
     feedback = Prompt.ask("  Feedback", console=console)
     return feedback.strip()
+
+
+def _insert_line(draft: str, new_line: str, after_line: Optional[int]) -> str:
+    """Insert new_line into draft after the 1-based line number, or at the end if None."""
+    lines = draft.splitlines()
+    if after_line is None:
+        lines.append(new_line)
+    else:
+        idx = max(0, min(after_line, len(lines)))
+        lines.insert(idx, new_line)
+    return "\n".join(lines)
+
+
+def _add_line_to_draft(draft: str) -> str:
+    """Prompt the user to add a single line at the bottom or after a specific line."""
+    lines = draft.splitlines()
+    console.print()
+    for i, line in enumerate(lines, start=1):
+        console.print(f"  [dim]{i:>3} |[/dim] {line}")
+
+    console.print()
+    new_line = Prompt.ask("  Line to add (Enter to cancel)", default="", show_default=False, console=console)
+    if not new_line.strip():
+        console.print("  [dim]No line added — keeping current draft.[/dim]")
+        return draft
+
+    while True:
+        pos = Prompt.ask(
+            f"  Insert after line [dim](Enter = bottom, 0 = top, 1-{len(lines)})[/dim]",
+            default="",
+            show_default=False,
+            console=console,
+        ).strip()
+
+        if pos == "":
+            return _insert_line(draft, new_line, None)
+
+        try:
+            line_num = int(pos)
+            if 0 <= line_num <= len(lines):
+                return _insert_line(draft, new_line, line_num)
+        except ValueError:
+            pass
+
+        console.print(f"  [yellow]Please enter a number between 0 and {len(lines)}, or press Enter for bottom.[/yellow]")
